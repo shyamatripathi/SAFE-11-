@@ -1,5 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from .models import HealthProfile
 
 SYMPTOM_CHOICES = [
@@ -23,6 +25,18 @@ class UserRegistrationForm(forms.ModelForm):
         model = User
         fields = ['username', 'email', 'password']
 
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        user = User(
+            username=self.cleaned_data.get('username', ''),
+            email=self.cleaned_data.get('email', ''),
+        )
+        try:
+            validate_password(password, user=user)
+        except ValidationError as error:
+            self.add_error('password', error)
+        return password
+
 
 class HealthProfileForm(forms.ModelForm):
     symptoms = forms.MultipleChoiceField(
@@ -36,6 +50,13 @@ class HealthProfileForm(forms.ModelForm):
         model = HealthProfile
         fields = ['age', 'height', 'weight', 'symptoms', 'heart_history']
 
+class UserUpdateForm(forms.ModelForm):
+
+    class Meta:
+        model = User
+        fields = ['username', 'email']
+
+
 class HealthUpdateForm(forms.ModelForm):
 
     symptoms = forms.MultipleChoiceField(
@@ -47,3 +68,12 @@ class HealthUpdateForm(forms.ModelForm):
     class Meta:
         model = HealthProfile
         fields = ['age', 'height', 'weight', 'symptoms', 'heart_history']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and not self.is_bound:
+            self.initial['symptoms'] = [
+                symptom.strip()
+                for symptom in (self.instance.symptoms or '').split(',')
+                if symptom.strip()
+            ]

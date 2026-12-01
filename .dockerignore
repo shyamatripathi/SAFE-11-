@@ -1,0 +1,11 @@
+.env
+.env.*
+.git
+.venv
+venv
+__pycache__/
+*.py[cod]
+db.sqlite3
+safe_dataset.csv
+celerybeat-schedule
+staticfiles/
