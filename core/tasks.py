@@ -25,7 +25,7 @@ def send_health_reminders():
         elif severity == "Moderate":
             should_send = not last or (now - last) >= timedelta(days=7)
 
-        elif severity == "Low":
+        elif severity == "Mild":
             should_send = not last or (now - last) >= timedelta(days=14)
 
         if should_send:
