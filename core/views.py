@@ -125,25 +125,28 @@ def user_logout(request):
     return redirect("login")
 @login_required
 def update_health(request):
-
-    user = request.user
-    profile = HealthProfile.objects.get(user=user)
+    profile = HealthProfile.objects.get(user=request.user)
 
     if request.method == "POST":
-        user_form = HealthUpdateForm(request.POST, instance=user)
         profile_form = HealthUpdateForm(request.POST, instance=profile)
 
-        if user_form.is_valid() and profile_form.is_valid():
-            user_form.save()
-            profile_form.save()
+        if profile_form.is_valid():
+            updated_profile = profile_form.save(commit=False)
+            symptoms_list = profile_form.cleaned_data.get("symptoms", [])
+            updated_profile.symptoms = ", ".join(symptoms_list)
+            updated_profile.save()
             return redirect("dashboard")
 
     else:
-        user_form = HealthUpdateForm(instance=user)
-        profile_form = HealthUpdateForm(instance=profile)
+        existing_symptoms = []
+        if profile.symptoms:
+            existing_symptoms = [s.strip().lower() for s in profile.symptoms.split(",") if s.strip()]
+        profile_form = HealthUpdateForm(
+            instance=profile,
+            initial={"symptoms": existing_symptoms},
+        )
 
     return render(request, "update_health.html", {
-        "user_form": user_form,
         "profile_form": profile_form
     })
 
