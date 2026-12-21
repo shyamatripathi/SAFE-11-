@@ -1125,6 +1125,21 @@
 
 </div>
   </div>
+  <!-- HEALTH TREND HISTORY -->
+  <div class="panel" style="margin-bottom: 40px;">
+    <div class="panel-scan"></div>
+    <div class="panel-title">Health Trend History</div>
+    {% if trend_data %}
+    <div class="chart-wrap">
+      <canvas id="trendChart"></canvas>
+    </div>
+    {% if trend_data|length == 1 %}
+    <div class="stat-sub" style="margin-top: 12px;">Update your health profile again to see your trend over time.</div>
+    {% endif %}
+    {% else %}
+    <div class="stat-sub">No history recorded yet. Update your health profile to start tracking BMI and severity over time.</div>
+    {% endif %}
+  </div>
   <!-- FOOTER STATUS BAR -->
   <div class="footer-bar">
     <div class="footer-bar-left">
@@ -1138,6 +1153,7 @@
     <span>Last synced: <span id="lastSync">--</span></span>
   </div>
 </div><!-- /shell -->
+{{ trend_data|json_script:"trend-data" }}
 <script>
   // ── Chat suggestion helper ──
   function setSuggestion(text) {
@@ -1294,6 +1310,79 @@
     }
   });
   
+  const trendDataEl = document.getElementById('trend-data');
+  const trendData = trendDataEl ? JSON.parse(trendDataEl.textContent) : [];
+  const trendCanvas = document.getElementById('trendChart');
+  if (trendCanvas && trendData.length > 0) {
+    const severityColors = {
+      Mild: '#4ade80',
+      Moderate: '#facc15',
+      High: '#ff2d78',
+    };
+    new Chart(trendCanvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: trendData.map(item => item.date),
+        datasets: [{
+          label: 'BMI',
+          data: trendData.map(item => item.bmi),
+          borderColor: '#00e5ff',
+          backgroundColor: 'rgba(0, 229, 255, 0.12)',
+          pointBackgroundColor: trendData.map(item => severityColors[item.severity] || '#c4aed0'),
+          pointBorderColor: trendData.map(item => severityColors[item.severity] || '#c4aed0'),
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          borderWidth: 2,
+          tension: 0.3,
+          fill: true,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0d0910',
+            borderColor: 'rgba(0,229,255,0.4)',
+            borderWidth: 1,
+            titleColor: '#00e5ff',
+            bodyColor: '#f0e4f5',
+            titleFont: { family: "'IBM Plex Mono', monospace", size: 10 },
+            bodyFont: { family: "'IBM Plex Mono', monospace", size: 12 },
+            padding: 12,
+            cornerRadius: 4,
+            callbacks: {
+              label(context) {
+                const entry = trendData[context.dataIndex];
+                const bmiText = entry.bmi !== null ? entry.bmi.toFixed(2) : 'N/A';
+                return `BMI: ${bmiText} | Weight: ${entry.weight} kg | ${entry.severity}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: {
+              color: '#6b4878',
+              font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            },
+            grid: { color: 'rgba(42,21,48,0.6)' },
+            border: { color: 'rgba(42,21,48,0.8)' }
+          },
+          y: {
+            ticks: {
+              color: '#6b4878',
+              font: { family: "'IBM Plex Mono', monospace", size: 10 },
+            },
+            grid: { color: 'rgba(42,21,48,0.5)' },
+            border: { color: 'rgba(42,21,48,0.8)' }
+          }
+        }
+      }
+    });
+  }
+
 document.getElementById("chatForm").addEventListener("submit", async function(e) {
     e.preventDefault();
 

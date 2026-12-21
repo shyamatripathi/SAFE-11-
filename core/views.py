@@ -5,9 +5,10 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages
 from django.contrib.auth.models import User
 from .forms import UserRegistrationForm, HealthProfileForm
-from .models import HealthProfile
+from .models import HealthProfile, HealthRecord
 from .forms import HealthUpdateForm#added later for update health form
 from django.contrib.auth.decorators import login_required
+from django.utils import timezone
 from .safe_chatbot import safe_chatbot
 from django.http import JsonResponse
 import json
@@ -29,6 +30,13 @@ def register(request):
             symptoms_list = profile_form.cleaned_data.get('symptoms', [])
             profile.symptoms = ', '.join(symptoms_list)
             profile.save()
+            HealthRecord.objects.create(
+                profile=profile,
+                weight=profile.weight,
+                bmi=profile.bmi,
+                severity=profile.severity,
+                symptoms=profile.symptoms,
+            )
             send_welcome_email(user.email, user.username)
             send_severity_email(user.email, profile.severity)
 
@@ -74,10 +82,21 @@ def dashboard(request):
     if profile.symptoms:
         symptom_list = [s.strip() for s in profile.symptoms.split(",")]
 
+    trend_data = [
+        {
+            "date": timezone.localtime(record.recorded_at).strftime("%b %d"),
+            "bmi": round(record.bmi, 2) if record.bmi is not None else None,
+            "weight": record.weight,
+            "severity": record.severity,
+        }
+        for record in profile.records.all()
+    ]
+
     return render(request, "dashboard.html", {
         "profile": profile,
         "chatbot_response": chatbot_response,
-        "symptom_list": symptom_list
+        "symptom_list": symptom_list,
+        "trend_data": trend_data,
     })
 
 def generate_chatbot_response(message):
@@ -135,7 +154,14 @@ def update_health(request):
 
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
-            profile_form.save()
+            saved_profile = profile_form.save()
+            HealthRecord.objects.create(
+                profile=saved_profile,
+                weight=saved_profile.weight,
+                bmi=saved_profile.bmi,
+                severity=saved_profile.severity,
+                symptoms=saved_profile.symptoms,
+            )
             return redirect("dashboard")
 
     else:
