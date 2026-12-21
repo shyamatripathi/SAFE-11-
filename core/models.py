@@ -97,3 +97,19 @@ class HealthProfile(models.Model):
             self.severity = self.calculate_severity()
 
         super().save(*args, **kwargs)
+
+
+class HealthRecord(models.Model):
+    profile = models.ForeignKey(
+        HealthProfile,
+        on_delete=models.CASCADE,
+        related_name="records",
+    )
+    weight = models.FloatField()
+    bmi = models.FloatField(blank=True, null=True)
+    severity = models.CharField(max_length=20)
+    symptoms = models.TextField(blank=True)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["recorded_at", "id"]
