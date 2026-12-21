@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<title>SAFE Registration</title>
+<title>SAFE — Update Health</title>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
@@ -622,8 +622,10 @@
   /* ── TWO-COLUMN FORM GRID ── */
   .form-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 44px;
+    grid-template-columns: 1fr;
+    gap: 28px;
+    max-width: 640px;
+    margin: 0 auto;
   }
 
   @media (max-width: 768px) {
@@ -1117,7 +1119,7 @@
   <div class="hero">
     <div class="hero-badge">
       <span class="hero-badge-dot"></span>
-      New Account
+      Health Profile
     </div>
 
     <!-- Animated shield icon -->
@@ -1132,8 +1134,7 @@
 
     <!-- Main animated heading -->
     <h1>
-      <span class="welcome-line">Welcome to</span>
-      <span class="safe-word">SAFE</span>
+      <span class="welcome-line">Update Your Profile</span>
     </h1>
 
     <!-- Word-by-word animated subtitle -->
@@ -1171,23 +1172,11 @@
       {% csrf_token %}
 
       <div class="form-grid">
-        <!-- LEFT COLUMN: Account -->
         <div class="form-section">
           <div class="section-label">
             <span class="section-num">1</span>
-            <span class="section-icon">&#9786;</span>
-                Health Information(New)
-
-          </div>
-          {{ user_form.as_p }}
-        </div>
-
-        <!-- RIGHT COLUMN: Health -->
-        <div class="form-section">
-          <div class="section-label">
-            <span class="section-num">2</span>
             <span class="section-icon">&#9829;</span>
-            Health Information(old)
+            Health Information
           </div>
 
           <p>
@@ -1226,19 +1215,6 @@
                       <path d="M2 6L5 9L10 3" stroke="#020508" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                   </span>
-                  <span class="symptom-icon">
-                    {% if checkbox.choice_label == 'Chest Pain' %}
-                    {% elif checkbox.choice_label == 'Shortness of Breath' %}
-                    {% elif checkbox.choice_label == 'Fever' %}
-                    {% elif checkbox.choice_label == 'Cough' %}
-                    {% elif checkbox.choice_label == 'Cold' %}
-                    {% elif checkbox.choice_label == 'Headache' %}
-                    {% elif checkbox.choice_label == 'Nausea' %}
-                    {% elif checkbox.choice_label == 'Dizziness' %}
-                    {% elif checkbox.choice_label == 'Fatigue' %}
-                    {% elif checkbox.choice_label == 'Vomiting' %}
-                    {% endif %}
-                  </span>
                   {{ checkbox.choice_label }}
                 </span>
               </label>
@@ -1271,6 +1247,7 @@
 
   <!-- ══ FOOTER ══ -->
   <div class="page-footer">
+    <p><a href="/dashboard/">&larr; Back to Dashboard</a></p>
     <div class="info-bar">
       <span>SAFE v2.0</span>
       <span class="info-dot"></span>
