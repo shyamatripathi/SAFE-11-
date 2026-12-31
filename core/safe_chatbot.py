@@ -5,30 +5,24 @@ from .memory import get_memory_context, update_memory
 from .tasks import send_emergency_alert
 from .models import HealthProfile
 from django.utils import timezone
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+client = None
 
-# Configure API
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+
+def _get_gemini_client():
+    global client
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    if client is None:
+        client = genai.Client(api_key=api_key)
+    return client
 
 
 def fallback_response(user_id, user_message, severity, symptoms):
     msg = (user_message or "").lower()
 
     # Emergency override
-    #  EMERGENCY
     if "chest" in msg and "pain" in msg:
-
-        profile = HealthProfile.objects.get(user_id=user_id)
-
-        #  prevent spam (6-hour cooldown)
-        if not profile.last_emergency_alert or \
-           (timezone.now() - profile.last_emergency_alert).total_seconds() > 21600:
-
-            send_emergency_alert.delay(user_id)
-
-            profile.last_emergency_alert = timezone.now()
-            profile.save()
-
         return "Chest pain can be serious. Please seek immediate medical attention."
 
     if "unconscious" in msg or "seizure" in msg:
@@ -74,7 +68,30 @@ def fallback_response(user_id, user_message, severity, symptoms):
     return "I'm here to help. Could you tell me more about what you're feeling?"
 
 
+def _queue_chest_pain_alert(user_id, user_message):
+    msg = (user_message or "").lower()
+    if "chest" not in msg or "pain" not in msg:
+        return False
+
+    profile = HealthProfile.objects.get(user_id=user_id)
+    now = timezone.now()
+
+    # Prevent repeated alerts for the same user within six hours.
+    if not profile.last_emergency_alert or \
+       (now - profile.last_emergency_alert).total_seconds() > 21600:
+        send_emergency_alert.delay(user_id)
+        profile.last_emergency_alert = now
+        profile.save()
+
+    return True
+
+
 def safe_chatbot(user_id, user_message, severity, symptoms, bmi, age):    
+
+    if _queue_chest_pain_alert(user_id, user_message):
+        bot_reply = "Chest pain can be serious. Please seek immediate medical attention."
+        update_memory(user_id, user_message, bot_reply)
+        return bot_reply
 
     memory_context = get_memory_context(user_id)
 
@@ -102,7 +119,11 @@ Now respond like a caring assistant:
 """
 
     try:
-        response = client.models.generate_content(
+        gemini_client = _get_gemini_client()
+        if gemini_client is None:
+            raise RuntimeError("GEMINI_API_KEY is not configured.")
+
+        response = gemini_client.models.generate_content(
             model="gemini-1.5-flash",
             contents=prompt,
         )

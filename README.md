@@ -225,8 +225,16 @@ Create a `.env` file in the project root. Do not commit it.
 ```env
 SECRET_KEY=your-django-secret-key
 DEBUG=False
+ALLOWED_HOSTS=localhost,127.0.0.1
+SECURE_COOKIES=False # Set True when serving the app over HTTPS
+SECURE_SSL_REDIRECT=False # Local HTTP only; set True in HTTPS deployment
+SECURE_HSTS_SECONDS=0 # Set to 31536000 after HTTPS is configured everywhere
+TRUST_X_FORWARDED_PROTO=False # True only behind a trusted TLS-terminating proxy
 
-DATABASE_URL=postgres://postgres:postgres@db:5432/safe
+POSTGRES_DB=safe
+POSTGRES_USER=safe
+POSTGRES_PASSWORD=replace-with-a-strong-password
+DATABASE_URL=postgres://safe:replace-with-a-strong-password@db:5432/safe
 REDIS_URL=redis://redis:6379/0
 
 GEMINI_API_KEY=your-gemini-api-key
@@ -246,7 +254,7 @@ EMAIL_USE_TLS=True
 python core/export_data.py
 ```
 
-Writes all health profiles to `safe_dataset.csv`. Useful for retraining the ML model as more users sign up.
+Writes health attributes from all profiles to `safe_dataset.csv`. The export is ignored by Git because it contains sensitive health data; store it securely and do not share it publicly.
 
 ---
 

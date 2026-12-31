@@ -1,34 +1,54 @@
 version: "3.9"
 
+x-app-environment: &app-environment
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  DEBUG: ${DEBUG:-False}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+  SECURE_COOKIES: ${SECURE_COOKIES:-True}
+  SECURE_SSL_REDIRECT: ${SECURE_SSL_REDIRECT:-False}
+  SECURE_HSTS_SECONDS: ${SECURE_HSTS_SECONDS:-0}
+  SECURE_HSTS_INCLUDE_SUBDOMAINS: ${SECURE_HSTS_INCLUDE_SUBDOMAINS:-False}
+  SECURE_HSTS_PRELOAD: ${SECURE_HSTS_PRELOAD:-False}
+  TRUST_X_FORWARDED_PROTO: ${TRUST_X_FORWARDED_PROTO:-False}
+  DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+
 services:
 
   web:
-    build: .
+    build:
+      context: .
+      dockerfile: dockerfile
     command: "gunicorn safe.wsgi:application --bind 0.0.0.0:8000"
-    volumes:
-      - .:/app
     ports:
       - "8000:8000"
-    env_file:
-      - .env
+    environment: *app-environment
     depends_on:
       - redis
       - db
 
   worker:
-    build: .
+    build:
+      context: .
+      dockerfile: dockerfile
     command: "celery -A safe worker --loglevel=info"
-    env_file:
-      - .env
+    environment: *app-environment
     depends_on:
       - redis
       - db
 
   beat:
-    build: .
+    build:
+      context: .
+      dockerfile: dockerfile
     command: "celery -A safe beat --loglevel=info"
-    env_file:
-      - .env
+    environment: *app-environment
     depends_on:
       - redis
       - db
@@ -39,8 +59,11 @@ services:
   db:
     image: postgres:15
     environment:
-      POSTGRES_DB: safe
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: ${POSTGRES_DB:-safe}
+      POSTGRES_USER: ${POSTGRES_USER:-safe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - safe_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  safe_postgres_data:

@@ -1,8 +1,11 @@
+from html import escape
+
 from django.core.mail import send_mail
 from django.conf import settings
 
 
 def send_welcome_email(user_email, username):
+    safe_username = escape(username)
 
     subject = "Welcome to SAFE - Your Health Monitoring System"
 
@@ -22,7 +25,7 @@ Reply to this email to delete your SAFE account.
 """
 
     html_message = f"""
-    <p>Hello {username},</p>
+    <p>Hello {safe_username},</p>
 
     <p>Welcome to <strong>SAFE</strong>.</p>
 
@@ -52,16 +55,18 @@ def send_severity_email(user_email, severity):
 
     if severity == "High":
         timeline = "You should consult a doctor within 1 week or sooner."
-        frequency = "You will receive daily reminders."
+        frequency = "You will receive reminders every 3 days."
         color = "red"
     elif severity == "Moderate":
-        timeline = "Consult a doctor within 1 weeks."
-        frequency = "You will receive reminders twice a week."
+        timeline = "Consult a doctor within 1 week."
+        frequency = "You will receive reminders every 7 days."
         color = "orange"
-    elif severity == "Low":
+    elif severity == "Mild":
         timeline = "Monitor condition and consult within 2-3 weeks if needed."
-        frequency = "You will receive weekly reminders."
+        frequency = "You will receive reminders every 14 days."
         color = "green"
+    else:
+        raise ValueError(f"Unsupported severity level: {severity}")
 
     subject = "SAFE Health Risk Assessment"
 
@@ -104,6 +109,7 @@ Please take appropriate action.
     )
 
 def send_emergency_email(user_email, username):
+    safe_username = escape(username)
 
     subject = "🚨 URGENT: Possible Heart-Related Symptom Detected"
 
@@ -122,7 +128,7 @@ Do not ignore this alert.
 """
 
     html_message = f"""
-    <p>Hello {username},</p>
+    <p>Hello {safe_username},</p>
 
     <p style="color:red; font-weight:bold;">
     🚨 URGENT HEALTH ALERT
@@ -166,4 +172,4 @@ Please disregard the recent emails. Your data and account remain secure, and no 
 We appreciate your understanding and apologize for any inconvenience caused.
 
 — SAFE System
-"""    
+"""

@@ -6,14 +6,24 @@ from django.contrib import messages
 from django.contrib.auth.models import User
 from .forms import UserRegistrationForm, HealthProfileForm
 from .models import HealthProfile
-from .forms import HealthUpdateForm#added later for update health form
+from .forms import HealthUpdateForm, UserUpdateForm
 from django.contrib.auth.decorators import login_required
 from .safe_chatbot import safe_chatbot
 from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods
+from .throttling import allow_request
+from hashlib import sha256
 import json
 
 
+@require_http_methods(["GET", "POST"])
 def register(request):
+    if request.method == "POST" and not allow_request(
+        "register", request.META.get("REMOTE_ADDR", "unknown"), limit=10, period=3600
+    ):
+        return render(request, "register.html", status=429)
+
     if request.method == "POST":
         user_form = UserRegistrationForm(request.POST)
         profile_form = HealthProfileForm(request.POST)
@@ -58,7 +68,9 @@ def dashboard(request):
 
         message = request.POST.get("chat_message")
 
-        if message:
+        if message and len(message) <= 4000 and allow_request(
+            "chat", request.user.pk, limit=30, period=60
+        ):
             chatbot_response = safe_chatbot(
                 user_id=request.user.id,
                 user_message=message,
@@ -67,8 +79,8 @@ def dashboard(request):
                 bmi=profile.bmi,
                 age=profile.age
             )
-            print(f"Chatbot response: {chatbot_response}")    
-
+        elif message:
+            chatbot_response = "Message limit reached. Please wait or shorten your message."
     # symptoms list for UI
     symptom_list = []
     if profile.symptoms:
@@ -104,8 +116,22 @@ def generate_chatbot_response(message):
         doctor = "If symptoms continue, consider visiting a General Physician."
 
     return empathy + doctor
+@require_http_methods(["GET", "POST"])
 def user_login(request):
     if request.method == "POST":
+        remote_addr = request.META.get("REMOTE_ADDR", "unknown")
+        username_key = sha256(
+            request.POST.get("username", "").strip().casefold().encode("utf-8")
+        ).hexdigest()
+        if (
+            not allow_request("login-ip", remote_addr, limit=60, period=300)
+            or not allow_request(
+                "login-user", f"{remote_addr}:{username_key}", limit=10, period=300
+            )
+        ):
+            messages.error(request, "Too many login attempts. Please try again later.")
+            return render(request, "login.html", status=429)
+
         username = request.POST.get("username")
         password = request.POST.get("password")
 
@@ -120,26 +146,33 @@ def user_login(request):
     return render(request, "login.html")
 
 
+@login_required
+@require_POST
 def user_logout(request):
     logout(request)
     return redirect("login")
 @login_required
+@require_http_methods(["GET", "POST"])
 def update_health(request):
 
     user = request.user
     profile = HealthProfile.objects.get(user=user)
 
     if request.method == "POST":
-        user_form = HealthUpdateForm(request.POST, instance=user)
+        user_form = UserUpdateForm(request.POST, instance=user)
         profile_form = HealthUpdateForm(request.POST, instance=profile)
 
         if user_form.is_valid() and profile_form.is_valid():
             user_form.save()
-            profile_form.save()
+            updated_profile = profile_form.save(commit=False)
+            updated_profile.symptoms = ", ".join(
+                profile_form.cleaned_data.get("symptoms", [])
+            )
+            updated_profile.save()
             return redirect("dashboard")
 
     else:
-        user_form = HealthUpdateForm(instance=user)
+        user_form = UserUpdateForm(instance=user)
         profile_form = HealthUpdateForm(instance=profile)
 
     return render(request, "update_health.html", {
@@ -147,16 +180,38 @@ def update_health(request):
         "profile_form": profile_form
     })
 
+@login_required
+@require_POST
 def chat_api(request):
-    data = json.loads(request.body)
+    if not allow_request("chat", request.user.pk, limit=30, period=60):
+        return JsonResponse({"error": "Too many messages. Please wait before trying again."}, status=429)
+
+    try:
+        data = json.loads(request.body)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
+
+    if not isinstance(data, dict):
+        return JsonResponse({"error": "Request body must be a JSON object."}, status=400)
+
+    message = data.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return JsonResponse({"error": "A non-empty message is required."}, status=400)
+    if len(message) > 4000:
+        return JsonResponse({"error": "Message must be 4000 characters or fewer."}, status=400)
+
+    try:
+        profile = HealthProfile.objects.get(user=request.user)
+    except HealthProfile.DoesNotExist:
+        return JsonResponse({"error": "Health profile not found."}, status=404)
 
     reply = safe_chatbot(
         user_id=request.user.id,
-        user_message=data["message"],
-        severity=data["severity"],
-        symptoms=data["symptoms"],
-        bmi=data["bmi"],
-        age=data["age"]
+        user_message=message.strip(),
+        severity=profile.severity,
+        symptoms=profile.symptoms,
+        bmi=profile.bmi,
+        age=profile.age,
     )
 
     return JsonResponse({"response": reply})

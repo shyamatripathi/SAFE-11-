@@ -883,7 +883,10 @@
         <span class="status-dot"></span>
         All Systems Operational
       </div>
-      <a href="/logout/" class="logout-btn">&#8617; Logout</a>
+      <form method="post" action="{% url 'logout' %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit" class="logout-btn">&#8617; Logout</button>
+      </form>
     </div>
   </div>
   <!-- HERO -->
@@ -1169,8 +1172,14 @@
   document.getElementById('gaugeValueText').textContent = gaugeScore;
   // Severity badge
   const badgeClass = riskValue === 1 ? 'mild' : riskValue === 2 ? 'moderate' : 'high';
-  document.getElementById('severityBadge').innerHTML =
-    '<div class="severity-badge ' + badgeClass + '"><span class="severity-badge-dot"></span>' + severity + '</div>';
+  const severityBadge = document.getElementById('severityBadge');
+  const severityBadgeContent = document.createElement('div');
+  severityBadgeContent.className = 'severity-badge ' + badgeClass;
+  const severityDot = document.createElement('span');
+  severityDot.className = 'severity-badge-dot';
+  severityBadgeContent.appendChild(severityDot);
+  severityBadgeContent.appendChild(document.createTextNode(severity));
+  severityBadge.replaceChildren(severityBadgeContent);
   // ── BMI Gauge ──
   const bmiRaw = parseFloat("{{ profile.bmi|floatformat:2 }}") || 0;
   const bmiPct = Math.min(bmiRaw / 40 * 100, 100);
@@ -1307,26 +1316,25 @@ document.getElementById("chatForm").addEventListener("submit", async function(e)
             "X-CSRFToken": document.querySelector('[name=csrfmiddlewaretoken]').value
         },
         body: JSON.stringify({
-            message: message,
-            severity: "{{ profile.severity }}",
-            symptoms: "{{ profile.symptoms }}",
-            bmi: "{{ profile.bmi }}",
-            age: "{{ profile.age }}"
+            message: message
         })
     });
 
     const data = await response.json();
 
     const chatArea = document.getElementById("chatResponseArea");
-
-    chatArea.innerHTML = `
-        <div class="chat-response">
-            <div class="chat-response-label">
-                <span class="ai-dot"></span> SAFE AI
-            </div>
-            ${data.response}
-        </div>
-    `;
+    const responseCard = document.createElement("div");
+    responseCard.className = "chat-response";
+    const responseLabel = document.createElement("div");
+    responseLabel.className = "chat-response-label";
+    const aiDot = document.createElement("span");
+    aiDot.className = "ai-dot";
+    responseLabel.appendChild(aiDot);
+    responseLabel.appendChild(document.createTextNode(" SAFE AI"));
+    const responseText = document.createElement("div");
+    responseText.textContent = data.response || data.error || "No response was returned.";
+    responseCard.append(responseLabel, responseText);
+    chatArea.replaceChildren(responseCard);
 
     input.value = "";
 });
